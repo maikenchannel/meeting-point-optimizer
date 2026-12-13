@@ -10,15 +10,14 @@
 <body>
 <header>
   <h1>集合場所オプティマイザー</h1>
-  <p>全員の最寄り駅を入力すると、各駅から電車で到達できる範囲が時間とともに広がる様子をアニメーションで表示し、
+  <p>全員の最寄り駅を入力して「決定」を押すと、各駅から電車で到達できる範囲が時間とともに広がる様子をアニメーションで表示し、
      <strong>所要時間の合計が最小の駅</strong>と<strong>所要時間の分散が最小の駅</strong>を、全駅／ターミナル駅限定の両方で計算します。</p>
 </header>
 
 <main>
-  <section class="panel" id="input-panel">
+  <section class="panel" id="screen-input">
     <h2>最寄り駅を入力</h2>
     <div id="inputs"></div>
-    <datalist id="station-list"></datalist>
     <p id="invalid" class="warn"></p>
     <div class="row">
       <button id="add">＋ 駅を追加</button>
@@ -29,41 +28,39 @@
       <label>乗換ペナルティ <span id="penalty-label">4分</span></label>
       <input type="range" id="penalty" min="0" max="10" step="1" value="4">
     </div>
-    <p class="sub">対象は東京・神奈川・埼玉・千葉の主要路線（346駅・44路線）。所要時間は路線ごとの概算値＋乗換ペナルティで、実際の時刻表とは数分ずれることがあります。駅名は候補から選んでください。</p>
+    <button id="decide">決定</button>
+    <p class="sub" id="coverage">対象は一都三県（東京・神奈川・埼玉・千葉）の全駅です。所要時間は路線ごとの概算値＋乗換ペナルティで、実際の時刻表とは数分ずれることがあります。駅名を入力すると候補が表示されます。</p>
   </section>
 
-  <section class="panel" id="map-panel">
-    <h2>到達範囲アニメーション</h2>
-    <div class="row">
-      <button id="play">再生</button>
-      <input type="range" id="time" min="0" max="90" step="0.5" value="30">
-      <span id="time-label">30分</span>
-      <label>速度
-        <select id="speed">
-          <option value="3">遅い</option>
-          <option value="6" selected>標準</option>
-          <option value="12">速い</option>
-        </select>
-      </label>
+  <section class="panel hidden" id="screen-map">
+    <div class="row map-head">
+      <h2>到達範囲アニメーション</h2>
+      <span id="time-label">0分</span>
     </div>
     <div class="row">
-      <label><input type="checkbox" id="auto-fit" checked> 自動拡縮（入力駅と到達範囲に合わせてズーム）</label>
+      <label><input type="checkbox" id="auto-fit" checked> 自動拡縮</label>
       <button id="zoom-in">＋ 拡大</button>
       <button id="zoom-out">－ 縮小</button>
       <button id="reset-view">全体に合わせる</button>
+      <button id="replay">最初から再生</button>
+      <button id="back">駅を入力し直す</button>
     </div>
-    <div id="map-wrap"><canvas id="map"></canvas></div>
+    <div id="map-wrap">
+      <canvas id="map"></canvas>
+      <div id="found" class="hidden">
+        <p class="found-label">集合場所は</p>
+        <p class="found-name" id="found-name"></p>
+        <p class="found-detail" id="found-detail"></p>
+      </div>
+    </div>
     <p id="anim-info" class="sub"></p>
-    <p class="sub">色の円は、その時間内に到達できる範囲（到達した駅から徒歩80m/分で広がる範囲として表示）。黒い点は全員が到達できる駅、黒い輪は選択中の駅です。地図はベクター描画で、ドラッグで移動、ホイール／ピンチで拡縮できます（手動操作すると自動拡縮は止まります）。地図上の駅をクリックすると、その駅の内訳を表示します。</p>
+    <p class="sub">色の円は、その時間内に到達できる範囲です。黒い点は全員が到達できる駅、黒い輪は選択中の駅です。地図はベクター描画で、ドラッグで移動、ホイール／ピンチで拡縮できます（手動操作すると自動拡縮は止まります）。</p>
   </section>
 
-  <section class="panel">
+  <section class="panel hidden" id="screen-results">
     <h2>最適地</h2>
     <div id="cards"></div>
     <div id="detail"></div>
-  </section>
-
-  <section class="panel">
     <h2>ランキング（上位8駅）</h2>
     <p class="sub">★はターミナル駅として扱う駅です。行をクリックすると内訳と地図表示が切り替わります。</p>
     <div id="rankings"></div>
@@ -73,6 +70,7 @@
 <footer>
   <p>計算方法：駅と路線をグラフとして扱い、乗換ペナルティ付きダイクストラ法で各入力駅から全駅への所要時間を計算。
      全候補駅について合計と分散（母分散）を求め、最小の駅を表示しています。入力はURLに保存されるので、リンクを共有できます。</p>
+  <p id="source" class="sub"></p>
 </footer>
 
 <script src="data.js"></script>
