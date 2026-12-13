@@ -46,9 +46,15 @@
         </select>
       </label>
     </div>
+    <div class="row">
+      <label><input type="checkbox" id="auto-fit" checked> 自動拡縮（入力駅と到達範囲に合わせてズーム）</label>
+      <button id="zoom-in">＋ 拡大</button>
+      <button id="zoom-out">－ 縮小</button>
+      <button id="reset-view">全体に合わせる</button>
+    </div>
     <div id="map-wrap"><canvas id="map"></canvas></div>
     <p id="anim-info" class="sub"></p>
-    <p class="sub">色の円は、その時間内に到達できる範囲（到達した駅から徒歩80m/分で広がる範囲として表示）。黒い点は全員が到達できる駅、黒い輪は選択中の駅です。地図上の駅をクリックすると、その駅の内訳を表示します。</p>
+    <p class="sub">色の円は、その時間内に到達できる範囲（到達した駅から徒歩80m/分で広がる範囲として表示）。黒い点は全員が到達できる駅、黒い輪は選択中の駅です。地図はベクター描画で、ドラッグで移動、ホイール／ピンチで拡縮できます（手動操作すると自動拡縮は止まります）。地図上の駅をクリックすると、その駅の内訳を表示します。</p>
   </section>
 
   <section class="panel">
