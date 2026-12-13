@@ -52,7 +52,6 @@ function dijkstra(start, transferPenalty){
 
 // ---------- 状態 ----------
 const COLORS = ["#e60012","#0072bc","#00a040","#f68b1e","#8f76d6","#dd0077","#00ac9a","#b8860b","#444444","#ff69b4","#228b22","#4169e1"];
-const PRESET = ["たまプラーザ","矢口渡","祖師ヶ谷大蔵","立川","一橋学園","国分寺","京王堀之内","いずみ中央"];
 const DEFAULT_STATIONS = ["新宿","渋谷","東京","品川"];
 let inputs = [...DEFAULT_STATIONS];
 let results = null; // {dists:[Map], candidates:[{name,times,sum,mean,variance,sd,max,min,terminal}]}
@@ -401,7 +400,6 @@ $("back").addEventListener("click",()=>{
 
 // ---------- その他UI ----------
 $("add").addEventListener("click",()=>{ inputs.push(""); renderInputs(); });
-$("preset").addEventListener("click",()=>{ inputs=[...PRESET]; renderInputs(); validateInputs(); });
 $("clear").addEventListener("click",()=>{ inputs=["",""]; renderInputs(); validateInputs(); });
 $("penalty").addEventListener("input",e=>{ $("penalty-label").textContent=e.target.value+"分"; });
 window.addEventListener("resize",()=>{ resize(); draw(); });

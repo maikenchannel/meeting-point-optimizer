@@ -21,7 +21,6 @@
     <p id="invalid" class="warn"></p>
     <div class="row">
       <button id="add">＋ 駅を追加</button>
-      <button id="preset">プリセット（8人）</button>
       <button id="clear">クリア</button>
     </div>
     <div class="row">
@@ -37,10 +36,6 @@
       <h2>到達範囲アニメーション</h2>
       <span id="time-label">0分</span>
     </div>
-    <div class="row hidden" id="map-controls">
-      <button id="replay">最初から再生</button>
-      <button id="back">駅を入力し直す</button>
-    </div>
     <div id="map-wrap">
       <canvas id="map"></canvas>
       <div id="found" class="hidden">
@@ -48,6 +43,10 @@
         <p class="found-name" id="found-name"></p>
         <p class="found-detail" id="found-detail"></p>
       </div>
+    </div>
+    <div class="row hidden" id="map-controls">
+      <button id="replay">最初から再生</button>
+      <button id="back">駅を入力し直す</button>
     </div>
     <p id="anim-info" class="sub"></p>
     <p class="sub">色の円は、その時間内に到達できる範囲です。黒い点は全員が到達できる駅、黒い輪は選択中の駅です。地図はベクター描画で自動拡縮します。ドラッグで移動、ホイール／ピンチで拡縮もできます（手動操作すると自動拡縮は止まります）。</p>

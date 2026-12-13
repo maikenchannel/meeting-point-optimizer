@@ -55,3 +55,8 @@ footer{max-width:1100px;margin:0 auto;padding:0 20px 32px;color:#66707a;font-siz
 #found .found-name{margin:4px 0;font-size:56px;font-weight:900;line-height:1.1}
 #found .found-detail{margin:0;font-size:16px;color:#33414d;font-weight:700}
 @media(max-width:640px){#found .found-name{font-size:38px}}
+
+/* アニメーション画面：地図は画面幅いっぱい、上下の境界線のみ */
+#screen-map{width:100vw;margin-left:calc(50% - 50vw);padding:18px 0;border-left:none;border-right:none;border-radius:0}
+#screen-map .map-head,#screen-map .sub,#map-controls{padding-left:18px;padding-right:18px}
+#map{border:none;border-top:1px solid #d8e0e7;border-bottom:1px solid #d8e0e7;border-radius:0}
