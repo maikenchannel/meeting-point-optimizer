@@ -1,0 +1,38 @@
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;background:#eef2f5;color:#1c2733;line-height:1.6}
+header{padding:24px 20px 8px;max-width:1100px;margin:0 auto}
+h1{margin:0 0 8px;font-size:28px}
+h2{margin:0 0 12px;font-size:19px}
+h3{margin:0 0 8px;font-size:15px}
+main{max-width:1100px;margin:0 auto;padding:12px 20px 24px;display:grid;gap:16px}
+.panel{background:#fff;border:1px solid #d8e0e7;border-radius:12px;padding:18px}
+.sub{color:#66707a;font-size:13px}
+.warn{color:#c0392b;font-size:13px;min-height:1em}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+button{padding:7px 14px;border:1px solid #b9c6d2;border-radius:8px;background:#fff;cursor:pointer;font-size:14px}
+button:hover{background:#eef4fa}
+#play{background:#0072bc;color:#fff;border-color:#0072bc;min-width:92px}
+input[type=range]{flex:1;min-width:140px}
+.input-row{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.input-row input{flex:1;max-width:320px;padding:8px 10px;border:1px solid #b9c6d2;border-radius:8px;font-size:15px}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;flex:none}
+#map-wrap{width:100%}
+#map{width:100%;border:1px solid #d8e0e7;border-radius:10px;background:#f7f9fb}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.card{border:2px solid #d8e0e7;border-radius:10px;padding:14px;cursor:pointer;background:#fbfcfe}
+.card:hover{border-color:#0072bc}
+.card.sel{border-color:#111;background:#fff8e6}
+.card-station{font-size:24px;font-weight:700;margin:2px 0}
+#detail{margin-top:16px}
+.bar-row{display:flex;gap:8px;align-items:center;margin:4px 0;font-size:14px}
+.bar-name{width:130px;flex:none}
+.bar-track{flex:1;height:14px;background:#edf1f4;border-radius:7px;overflow:hidden}
+.bar{display:block;height:100%}
+#rankings{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td{padding:5px 6px;border-bottom:1px solid #edf1f4}
+tr{cursor:pointer}
+tr:hover{background:#eef4fa}
+tr.sel{background:#fff8e6;font-weight:700}
+footer{max-width:1100px;margin:0 auto;padding:0 20px 32px;color:#66707a;font-size:13px}
+@media(max-width:640px){.bar-name{width:96px}h1{font-size:23px}}

@@ -1,0 +1,290 @@
+"use strict";
+// ---------- ネットワーク構築 ----------
+const stations = new Map(); // name -> {name,lat,lon,terminal}
+const adj = new Map(); // name -> [{to,line,mins}]
+function addStation(name,lat,lon){
+  if(!stations.has(name)) stations.set(name,{name,lat,lon,terminal:TERMINALS.has(name)});
+  if(!adj.has(name)) adj.set(name,[]);
+}
+function addEdge(a,b,line,mins){
+  adj.get(a).push({to:b,line,mins});
+  adj.get(b).push({to:a,line,mins});
+}
+const lineEdges = [];
+for(const line of LINES){
+  line.stations.forEach(([n,la,lo])=>addStation(n,la,lo));
+  for(let i=1;i<line.stations.length;i++){
+    const a=line.stations[i-1][0], b=line.stations[i][0], m=line.stations[i][3];
+    addEdge(a,b,line.name,m); lineEdges.push({a,b,color:line.color});
+  }
+  if(line.loop && line.stations.length>2){
+    const a=line.stations[line.stations.length-1][0], b=line.stations[0][0];
+    addEdge(a,b,line.name,2); lineEdges.push({a,b,color:line.color});
+  }
+}
+for(const [a,b,m] of WALKS){ if(stations.has(a)&&stations.has(b)) addEdge(a,b,"__walk",m); }
+
+// ---------- ダイクストラ（状態=駅×路線、乗換ペナルティ付き） ----------
+function dijkstra(start, transferPenalty){
+  const dist = new Map(); // "station\0line" -> mins
+  const best = new Map(); // station -> mins
+  const pq = [[0,start,null]];
+  dist.set(start+"\0",0);
+  while(pq.length){
+    let mi=0; for(let i=1;i<pq.length;i++) if(pq[i][0]<pq[mi][0]) mi=i;
+    const [d,st,line] = pq.splice(mi,1)[0];
+    if(d > (dist.get(st+"\0"+(line||"")) ?? Infinity)) continue;
+    if(d < (best.get(st) ?? Infinity)) best.set(st,d);
+    for(const e of adj.get(st)||[]){
+      let nd = d + e.mins;
+      let nline = e.line;
+      if(e.line==="__walk"){ nline=null; }
+      else if(line && line!==e.line){ nd += transferPenalty; }
+      const key = e.to+"\0"+(nline||"");
+      if(nd < (dist.get(key) ?? Infinity)){ dist.set(key,nd); pq.push([nd,e.to,nline]); }
+    }
+  }
+  return best;
+}
+
+// ---------- 状態 ----------
+const COLORS = ["#e60012","#0072bc","#00a040","#f68b1e","#8f76d6","#dd0077","#00ac9a","#b8860b","#444444","#ff69b4","#228b22","#4169e1"];
+const PRESET = ["たまプラーザ","矢口渡","祖師ヶ谷大蔵","立川","一橋学園","国分寺","京王堀之内","いずみ中央"];
+let inputs = [...PRESET];
+let results = null; // {dists:[Map], candidates:[{name,times,sum,mean,variance,sd,max,min,terminal}]}
+let selected = null;
+let animTime = 30, playing=false, lastTs=null;
+
+const $ = id => document.getElementById(id);
+
+// ---------- 入力UI ----------
+function renderInputs(){
+  const wrap = $("inputs"); wrap.innerHTML="";
+  inputs.forEach((name,i)=>{
+    const row=document.createElement("div"); row.className="input-row";
+    const dot=document.createElement("span"); dot.className="dot"; dot.style.background=COLORS[i%COLORS.length];
+    const inp=document.createElement("input");
+    inp.value=name; inp.setAttribute("list","station-list"); inp.placeholder="駅名（例：新宿）";
+    inp.addEventListener("change",()=>{ inputs[i]=inp.value.trim(); recalc(); });
+    const del=document.createElement("button"); del.textContent="×"; del.title="削除";
+    del.addEventListener("click",()=>{ inputs.splice(i,1); renderInputs(); recalc(); });
+    row.append(dot,inp,del); wrap.appendChild(row);
+  });
+  const dl=$("station-list"); dl.innerHTML="";
+  [...stations.keys()].sort().forEach(n=>{ const o=document.createElement("option"); o.value=n; dl.appendChild(o); });
+}
+
+// ---------- 計算 ----------
+function recalc(){
+  const valid = inputs.filter(n=>stations.has(n));
+  const invalid = inputs.filter(n=>n && !stations.has(n));
+  $("invalid").textContent = invalid.length ? "データにない駅: "+invalid.join("、")+"（候補から選んでください）" : "";
+  if(valid.length<2){ results=null; renderResults(); draw(); return; }
+  const penalty = Number($("penalty").value);
+  const dists = valid.map(n=>dijkstra(n,penalty));
+  const candidates=[];
+  for(const st of stations.values()){
+    const times = dists.map(d=>d.get(st.name));
+    if(times.some(t=>t===undefined)) continue;
+    const sum = times.reduce((a,b)=>a+b,0);
+    const mean = sum/times.length;
+    const variance = times.reduce((a,b)=>a+(b-mean)**2,0)/times.length;
+    candidates.push({name:st.name,terminal:st.terminal,times,sum,mean,variance,sd:Math.sqrt(variance),
+      max:Math.max(...times),min:Math.min(...times)});
+  }
+  results={valid,dists,candidates};
+  if(!selected || !candidates.some(c=>c.name===selected)) selected = bestOf(candidates,false,"sum")?.name;
+  renderResults(); draw();
+  const q = new URLSearchParams({s:valid.join(",")});
+  history.replaceState(null,"","?"+q.toString());
+}
+function bestOf(cands,terminalOnly,key){
+  const pool = terminalOnly ? cands.filter(c=>c.terminal) : cands;
+  return pool.slice().sort((a,b)=>a[key]-b[key] || a.sum-b.sum)[0];
+}
+function fmt(n){ return Math.round(n*10)/10; }
+
+function cardHTML(title,c,metric){
+  if(!c) return `<div class="card"><h3>${title}</h3><p>候補なし</p></div>`;
+  const val = metric==="sum" ? `合計 ${fmt(c.sum)}分（平均 ${fmt(c.mean)}分）`
+                              : `分散 ${fmt(c.variance)}分²（標準偏差 ${fmt(c.sd)}分）`;
+  return `<div class="card ${selected===c.name?'sel':''}" data-station="${c.name}">
+    <h3>${title}</h3><div class="card-station">${c.name}駅</div>
+    <div>${val}</div><div class="sub">最短 ${fmt(c.min)}分 ／ 最長 ${fmt(c.max)}分 ／ 合計 ${fmt(c.sum)}分</div></div>`;
+}
+function renderResults(){
+  const cards=$("cards"), rank=$("rankings"), detail=$("detail");
+  if(!results){ cards.innerHTML="<p>駅を2つ以上入力してください。</p>"; rank.innerHTML=""; detail.innerHTML=""; return; }
+  const c=results.candidates;
+  cards.innerHTML =
+    cardHTML("合計最小（全駅）",bestOf(c,false,"sum"),"sum") +
+    cardHTML("分散最小（全駅）",bestOf(c,false,"variance"),"variance") +
+    cardHTML("合計最小（ターミナル駅）",bestOf(c,true,"sum"),"sum") +
+    cardHTML("分散最小（ターミナル駅）",bestOf(c,true,"variance"),"variance");
+  cards.querySelectorAll(".card").forEach(el=>el.addEventListener("click",()=>{ selected=el.dataset.station; renderResults(); draw(); }));
+
+  const top=(key,term)=> (term?c.filter(x=>x.terminal):c).slice().sort((a,b)=>a[key]-b[key]).slice(0,8);
+  const table=(title,list,key)=>`<div class="rank"><h3>${title}</h3><table>`+
+    list.map((x,i)=>`<tr data-station="${x.name}" class="${selected===x.name?'sel':''}"><td>${i+1}</td><td>${x.name}${x.terminal?' ★':''}</td><td>${key==="sum"?fmt(x.sum)+"分":"分散 "+fmt(x.variance)}</td><td class="sub">平均${fmt(x.mean)}・最長${fmt(x.max)}</td></tr>`).join("")+
+    `</table></div>`;
+  rank.innerHTML = table("合計が小さい順（全駅）",top("sum",false),"sum")
+                 + table("分散が小さい順（全駅）",top("variance",false),"variance")
+                 + table("合計が小さい順（ターミナル）",top("sum",true),"sum")
+                 + table("分散が小さい順（ターミナル）",top("variance",true),"variance");
+  rank.querySelectorAll("tr").forEach(el=>el.addEventListener("click",()=>{ selected=el.dataset.station; renderResults(); draw(); }));
+
+  const sel=c.find(x=>x.name===selected);
+  if(sel){
+    const maxT=Math.max(...sel.times,1);
+    detail.innerHTML=`<h3>${sel.name}駅 までの所要時間${sel.terminal?'（ターミナル駅）':''}</h3>`+
+      sel.times.map((t,i)=>`<div class="bar-row"><span class="dot" style="background:${COLORS[i%COLORS.length]}"></span>
+        <span class="bar-name">${results.valid[i]}</span>
+        <span class="bar-track"><span class="bar" style="width:${t/maxT*100}%;background:${COLORS[i%COLORS.length]}"></span></span>
+        <span>${fmt(t)}分</span></div>`).join("")+
+      `<p class="sub">合計 ${fmt(sel.sum)}分 ／ 平均 ${fmt(sel.mean)}分 ／ 分散 ${fmt(sel.variance)}分² ／ 標準偏差 ${fmt(sel.sd)}分 ／ 最短 ${fmt(sel.min)}分 ／ 最長 ${fmt(sel.max)}分</p>`;
+  } else detail.innerHTML="";
+}
+
+// ---------- 地図描画 ----------
+const canvas=$("map"), ctx=canvas.getContext("2d");
+let view=null;
+function computeView(){
+  const pts=[...stations.values()];
+  let minLa=90,maxLa=-90,minLo=180,maxLo=-180;
+  pts.forEach(p=>{minLa=Math.min(minLa,p.lat);maxLa=Math.max(maxLa,p.lat);minLo=Math.min(minLo,p.lon);maxLo=Math.max(maxLo,p.lon);});
+  const W=canvas.width,H=canvas.height,pad=30;
+  const sx=(W-pad*2)/((maxLo-minLo)*0.82), sy=(H-pad*2)/(maxLa-minLa);
+  const s=Math.min(sx,sy);
+  view={minLa,maxLa,minLo,maxLo,s,W,H,
+    x:lon=>pad+(lon-minLo)*0.82*s, y:lat=>H-pad-(lat-minLa)*s,
+    pxPerKm:s/111};
+}
+function draw(){
+  if(!view) computeView();
+  const {W,H}=view;
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle="#f7f9fb"; ctx.fillRect(0,0,W,H);
+  // 路線
+  ctx.lineWidth=1;
+  for(const e of lineEdges){
+    const a=stations.get(e.a), b=stations.get(e.b);
+    ctx.strokeStyle=e.color+"55"; ctx.beginPath();
+    ctx.moveTo(view.x(a.lon),view.y(a.lat)); ctx.lineTo(view.x(b.lon),view.y(b.lat)); ctx.stroke();
+  }
+  if(results){
+    // 到達範囲（駅から徒歩80m/分で広がる円の和集合として表示）
+    results.dists.forEach((dist,i)=>{
+      ctx.fillStyle=COLORS[i%COLORS.length]+"2e";
+      for(const st of stations.values()){
+        const d=dist.get(st.name);
+        if(d===undefined||d>animTime) continue;
+        const r=Math.min((animTime-d)*0.08*view.pxPerKm, 26);
+        if(r<0.6) continue;
+        ctx.beginPath(); ctx.arc(view.x(st.lon),view.y(st.lat),r,0,Math.PI*2); ctx.fill();
+      }
+    });
+    // 到達済み駅
+    for(const st of stations.values()){
+      const reachedBy=[];
+      results.dists.forEach((dist,i)=>{ const d=dist.get(st.name); if(d!==undefined&&d<=animTime) reachedBy.push(i); });
+      const x=view.x(st.lon),y=view.y(st.lat);
+      if(reachedBy.length===results.dists.length && results.dists.length>1){
+        ctx.fillStyle="#111"; ctx.beginPath(); ctx.arc(x,y,3.4,0,Math.PI*2); ctx.fill();
+        ctx.strokeStyle="#fff"; ctx.lineWidth=1; ctx.stroke();
+      }else if(reachedBy.length){
+        ctx.fillStyle=COLORS[reachedBy[0]%COLORS.length];
+        ctx.beginPath(); ctx.arc(x,y,2.4,0,Math.PI*2); ctx.fill();
+      }else{
+        ctx.fillStyle="#c3ccd4"; ctx.beginPath(); ctx.arc(x,y,1.6,0,Math.PI*2); ctx.fill();
+      }
+    }
+  }else{
+    for(const st of stations.values()){
+      ctx.fillStyle="#c3ccd4"; ctx.beginPath();
+      ctx.arc(view.x(st.lon),view.y(st.lat),1.6,0,Math.PI*2); ctx.fill();
+    }
+  }
+  // ラベル：入力駅・選択駅・主要ターミナル
+  ctx.font="12px sans-serif"; ctx.textBaseline="bottom";
+  const label=(name,color,bold)=>{
+    const st=stations.get(name); if(!st) return;
+    const x=view.x(st.lon),y=view.y(st.lat);
+    ctx.font=(bold?"bold ":"")+"12px sans-serif";
+    ctx.fillStyle="rgba(255,255,255,.85)";
+    const w=ctx.measureText(name).width;
+    ctx.fillRect(x+5,y-15,w+4,14);
+    ctx.fillStyle=color; ctx.fillText(name,x+7,y-2);
+  };
+  for(const st of stations.values()) if(st.terminal) label(st.name,"#66707a",false);
+  if(results) results.valid.forEach((n,i)=>{
+    const st=stations.get(n);
+    ctx.fillStyle=COLORS[i%COLORS.length];
+    ctx.beginPath(); ctx.arc(view.x(st.lon),view.y(st.lat),6,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle="#fff"; ctx.lineWidth=2; ctx.stroke();
+    label(n,COLORS[i%COLORS.length],true);
+  });
+  if(selected && stations.has(selected)){
+    const st=stations.get(selected),x=view.x(st.lon),y=view.y(st.lat);
+    ctx.strokeStyle="#111"; ctx.lineWidth=2.5;
+    ctx.beginPath(); ctx.arc(x,y,11,0,Math.PI*2); ctx.stroke();
+    label(selected,"#111",true);
+  }
+  updateAnimInfo();
+}
+function updateAnimInfo(){
+  $("time-label").textContent = Math.round(animTime)+"分";
+  if(!results){ $("anim-info").textContent=""; return; }
+  const counts=results.dists.map(d=>[...d.values()].filter(v=>v<=animTime).length);
+  let all=0;
+  for(const st of stations.values())
+    if(results.dists.every(d=>(d.get(st.name)??Infinity)<=animTime)) all++;
+  $("anim-info").textContent =
+    results.valid.map((n,i)=>`${n}: ${counts[i]}駅`).join(" ／ ") +
+    ` ／ 全員が到達できる駅: ${all}駅`;
+}
+
+// ---------- アニメーション ----------
+function tick(ts){
+  if(!playing) return;
+  if(lastTs===null) lastTs=ts;
+  const dt=(ts-lastTs)/1000; lastTs=ts;
+  animTime += dt*Number($("speed").value);
+  if(animTime>=90){ animTime=90; playing=false; $("play").textContent="再生"; }
+  $("time").value=animTime;
+  draw();
+  if(playing) requestAnimationFrame(tick);
+}
+$("play").addEventListener("click",()=>{
+  if(playing){ playing=false; $("play").textContent="再生"; return; }
+  if(animTime>=90) animTime=0;
+  playing=true; lastTs=null; $("play").textContent="一時停止";
+  requestAnimationFrame(tick);
+});
+$("time").addEventListener("input",e=>{ animTime=Number(e.target.value); draw(); });
+
+// ---------- その他UI ----------
+$("add").addEventListener("click",()=>{ inputs.push(""); renderInputs(); });
+$("preset").addEventListener("click",()=>{ inputs=[...PRESET]; renderInputs(); recalc(); });
+$("clear").addEventListener("click",()=>{ inputs=["",""]; renderInputs(); recalc(); });
+$("penalty").addEventListener("input",e=>{ $("penalty-label").textContent=e.target.value+"分"; recalc(); });
+window.addEventListener("resize",()=>{ resize(); draw(); });
+function resize(){
+  const w=canvas.parentElement.clientWidth;
+  canvas.width=w; canvas.height=Math.max(420,Math.min(680,w*0.72));
+  view=null; computeView();
+}
+canvas.addEventListener("click",ev=>{
+  const r=canvas.getBoundingClientRect();
+  const mx=(ev.clientX-r.left)*canvas.width/r.width, my=(ev.clientY-r.top)*canvas.height/r.height;
+  let best=null,bd=1e9;
+  for(const st of stations.values()){
+    const d=(view.x(st.lon)-mx)**2+(view.y(st.lat)-my)**2;
+    if(d<bd){bd=d;best=st.name;}
+  }
+  if(best && bd<900){ selected=best; renderResults(); draw(); }
+});
+
+// URLパラメータ
+const qs=new URLSearchParams(location.search).get("s");
+if(qs) inputs=qs.split(",").map(s=>s.trim()).filter(Boolean);
+renderInputs(); resize(); recalc();
