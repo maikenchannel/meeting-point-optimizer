@@ -4,8 +4,8 @@ const stations = new Map(); // name -> {name,lat,lon,terminal}
 const adj = new Map(); // name -> [{to,line,mins}]
 const lineEdges = [];
 const stationLines = new Map();
-for(const [name,lat,lon] of STATIONS){
-  stations.set(name,{name,lat,lon,terminal:TERMINALS.has(name)});
+for(const [name,lat,lon,kana] of STATIONS){
+  stations.set(name,{name,lat,lon,kana:kana||"",terminal:TERMINALS.has(name)});
   adj.set(name,[]);
   stationLines.set(name,[]);
 }
@@ -62,13 +62,16 @@ let animTime = 0, playing=false, lastTs=null, animRate=6, foundAt=Infinity, focu
 const $ = id => document.getElementById(id);
 
 // ---------- 入力UI（サジェスト付き） ----------
+const toHiragana=s=>s.replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));
 function suggestStations(q){
   q=q.trim();
   if(!q) return [];
+  const qh=toHiragana(q);
   const starts=[], includes=[];
-  for(const n of stations.keys()){
-    if(n.startsWith(q)) starts.push(n);
-    else if(n.includes(q)) includes.push(n);
+  for(const st of stations.values()){
+    const kana=toHiragana(st.kana);
+    if(st.name.startsWith(q) || kana.startsWith(qh)) starts.push(st.name);
+    else if(st.name.includes(q) || kana.includes(qh)) includes.push(st.name);
   }
   starts.sort(); includes.sort();
   return [...starts,...includes].slice(0,12);
@@ -352,6 +355,7 @@ function startAnimation(){
   animTime=0; playing=true; lastTs=null;
   focusStation=null; resultsShown=false;
   $("found").classList.add("hidden");
+  $("map-controls").classList.add("hidden");
   $("screen-results").classList.add("hidden");
   setAutoFit(true);
   draw();
@@ -365,6 +369,7 @@ function onFound(){
   $("found-detail").textContent=
     `全員の合計 ${fmt(best.sum)}分 ／ 平均 ${fmt(best.mean)}分 ／ 最長 ${fmt(best.max)}分`;
   $("found").classList.remove("hidden");
+  $("map-controls").classList.remove("hidden");
   renderResults();
   draw();
   setTimeout(()=>{
@@ -456,10 +461,6 @@ canvas.addEventListener("wheel",ev=>{
   ev.preventDefault();
   zoomAt(ev.offsetX,ev.offsetY,Math.exp(-ev.deltaY*0.0012));
 },{passive:false});
-$("zoom-in").addEventListener("click",()=>zoomAt(viewW/2,viewH/2,1.35));
-$("zoom-out").addEventListener("click",()=>zoomAt(viewW/2,viewH/2,1/1.35));
-$("auto-fit").addEventListener("change",e=>setAutoFit(e.target.checked));
-$("reset-view").addEventListener("click",()=>setAutoFit(true));
 
 // URLパラメータ
 const qs=new URLSearchParams(location.search).get("s");

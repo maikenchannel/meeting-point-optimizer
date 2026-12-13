@@ -3,7 +3,7 @@
 使い方: build_data.py <N02_Station.geojson> <N03 geojson...> > data.js
 出典: 国土交通省 国土数値情報（CC BY 4.0）を加工。
 """
-import json, math, sys, collections, hashlib
+import json, math, sys, collections, hashlib, csv
 
 PREFS = {"11": "埼玉", "12": "千葉", "13": "東京", "14": "神奈川"}
 
@@ -76,8 +76,28 @@ def speed_dwell(typ, company, route):
         return 68, 0.5
     return 55, 0.5
 
+def load_kana(path):
+    """駅名 -> [(都道府県コード, lat, lng, よみ)]"""
+    by_name = collections.defaultdict(list)
+    if not path:
+        return by_name
+    with open(path, encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            if row.get("closed") == "1":
+                continue
+            entry = (int(row["prefecture"]), float(row["lat"]), float(row["lng"]), row["name_kana"])
+            by_name[row["original_name"]].append(entry)
+            if row["name"] != row["original_name"]:
+                by_name[row["name"]].append(entry)
+    return by_name
+
 def main():
-    station_path, n03_paths = sys.argv[1], sys.argv[2:]
+    args = sys.argv[1:]
+    kana_path = None
+    if "--kana" in args:
+        i = args.index("--kana"); kana_path = args[i + 1]; del args[i:i + 2]
+    station_path, n03_paths = args[0], args[1:]
+    kana_by_name = load_kana(kana_path)
     polys = load_polygons(n03_paths)
     d = json.load(open(station_path))
 
@@ -147,7 +167,40 @@ def main():
 
     gcodes = sorted(groups, key=lambda g: display[g])
     idx = {g: i for i, g in enumerate(gcodes)}
-    stations_out = [[display[g], round(groups[g]["lat"], 5), round(groups[g]["lon"], 5)] for g in gcodes]
+    pref_code = {v: int(k) for k, v in PREFS.items()}
+    KANA_OVERRIDE = {
+        "YRP野比": "わいあーるぴーのび", "ベイサイド･ステーション": "べいさいどすてーしょん",
+        "モノレール浜松町": "ものれーるはままつちょう",
+        "リゾートゲートウェイ･ステーション": "りぞーとげーとうぇいすてーしょん",
+        "上強羅": "かみごうら", "中強羅": "なかごうら", "保土ヶ谷": "ほどがや",
+        "公園上": "こうえんうえ", "公園下": "こうえんした", "北茅ヶ崎": "きたちまがさき",
+        "千駄ヶ谷": "せんだがや", "南阿佐ヶ谷": "みなみあさがや", "四ツ谷": "よつや",
+        "大山ケーブル": "おおやまけーぶる", "大山寺": "おおやまでら", "市ヶ谷": "いちがや",
+        "御岳山": "みたけさん", "成田空港": "なりたくうこう", "押上": "おしあげ",
+        "早雲山": "そううんざん", "明治神宮前": "めいじじんぐうまえ",
+        "東京ディズニーシー･ステーション": "とうきょうでぃずにーしーすてーしょん",
+        "東京ディズニーランド･ステーション": "とうきょうでぃずにーらんどすてーしょん",
+        "清滝": "きよたき", "滝本": "たきもと", "獨協大学前": "どっきょうだいがくまえ",
+        "空港第2ビル": "くうこうだいにびる", "笹塚": "ささづか",
+        "羽田空港第1ターミナル": "はねだくうこうだいいちたーみなる",
+        "羽田空港第1・第2ターミナル": "はねだくうこうだいいちだいにたーみなる",
+        "羽田空港第2ターミナル": "はねだくうこうだいにたーみなる",
+        "羽田空港第3ターミナル": "はねだくうこうだいさんたーみなる",
+        "茅ヶ崎": "ちがさき", "西ヶ原": "にしがはら", "阿佐ヶ谷": "あさがや",
+        "阿夫利神社": "あふりじんじゃ", "霞ヶ関": "かすみがせき", "高尾山": "たかおさん",
+    }
+    def kana_of(g):
+        name = base[g]
+        if name in KANA_OVERRIDE:
+            return KANA_OVERRIDE[name]
+        cands = [c for c in kana_by_name.get(name, []) if c[0] == pref_code[groups[g]["pref"]]]
+        if cands:
+            c = min(cands, key=lambda c: hav((groups[g]["lon"], groups[g]["lat"]), (c[2], c[1])))
+            if hav((groups[g]["lon"], groups[g]["lat"]), (c[2], c[1])) <= 3:
+                return c[3]
+        return ""
+    stations_out = [[display[g], round(groups[g]["lat"], 5), round(groups[g]["lon"], 5), kana_of(g)]
+                    for g in gcodes]
     coord = {g: (groups[g]["lon"], groups[g]["lat"]) for g in gcodes}
 
     edges = []
@@ -205,7 +258,7 @@ def main():
     terminals = [t for t in terminals if t in set(display.values())]
 
     info = {"stations": len(stations_out), "lines": len(line_names),
-            "source": "駅・路線データ：国土交通省 国土数値情報 鉄道データ（2025年度版）・行政区域データ（2026年版）を加工（CC BY 4.0）。新幹線は除外。所要時間は駅間距離と路線種別からの概算で、各駅停車を前提とします。"}
+            "source": "駅・路線データ：国土交通省 国土数値情報 鉄道データ（2025年度版）・行政区域データ（2026年版）を加工（CC BY 4.0）。駅名の読みは station_database（Seo-4d696b75、CC BY 4.0）を使用。新幹線は除外。所要時間は駅間距離と路線種別からの概算で、各駅停車を前提とします。"}
     out = []
     out.append("// 一都三県の全駅ネットワーク（tools/build_data.py で生成）")
     out.append("// 出典: 国土交通省 国土数値情報（CC BY 4.0）を加工")

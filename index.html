@@ -29,7 +29,7 @@
       <input type="range" id="penalty" min="0" max="10" step="1" value="4">
     </div>
     <button id="decide">決定</button>
-    <p class="sub" id="coverage">対象は一都三県（東京・神奈川・埼玉・千葉）の全駅です。所要時間は路線ごとの概算値＋乗換ペナルティで、実際の時刻表とは数分ずれることがあります。駅名を入力すると候補が表示されます。</p>
+    <p class="sub" id="coverage">対象は一都三県（東京・神奈川・埼玉・千葉）の全駅です。所要時間は路線ごとの概算値＋乗換ペナルティで、実際の時刻表とは数分ずれることがあります。駅名はひらがなで入力しても候補が表示されます。</p>
   </section>
 
   <section class="panel hidden" id="screen-map">
@@ -37,11 +37,7 @@
       <h2>到達範囲アニメーション</h2>
       <span id="time-label">0分</span>
     </div>
-    <div class="row">
-      <label><input type="checkbox" id="auto-fit" checked> 自動拡縮</label>
-      <button id="zoom-in">＋ 拡大</button>
-      <button id="zoom-out">－ 縮小</button>
-      <button id="reset-view">全体に合わせる</button>
+    <div class="row hidden" id="map-controls">
       <button id="replay">最初から再生</button>
       <button id="back">駅を入力し直す</button>
     </div>
@@ -54,7 +50,7 @@
       </div>
     </div>
     <p id="anim-info" class="sub"></p>
-    <p class="sub">色の円は、その時間内に到達できる範囲です。黒い点は全員が到達できる駅、黒い輪は選択中の駅です。地図はベクター描画で、ドラッグで移動、ホイール／ピンチで拡縮できます（手動操作すると自動拡縮は止まります）。</p>
+    <p class="sub">色の円は、その時間内に到達できる範囲です。黒い点は全員が到達できる駅、黒い輪は選択中の駅です。地図はベクター描画で自動拡縮します。ドラッグで移動、ホイール／ピンチで拡縮もできます（手動操作すると自動拡縮は止まります）。</p>
   </section>
 
   <section class="panel hidden" id="screen-results">
